@@ -5,6 +5,7 @@
 #   * Make sure each model has one field with primary_key=True
 #   * Make sure each ForeignKey has `on_delete` set to the desired behavior.
 # DO NOT rename the models, AND don't rename db_table values or field names.
+import django.contrib.postgres.fields
 from django.contrib.gis.db import models
 from ._base import HopeModel, get_hope_storage
 
@@ -196,6 +197,9 @@ class DataCollectingType(HopeModel):
     recalculate_composition = models.BooleanField(null=True)
     weight = models.SmallIntegerField(null=True)
     collects_individual_data = models.BooleanField(null=True)
+    payee_type = models.ForeignKey(
+        "Payeetype", on_delete=models.DO_NOTHING, related_name="datacollectingtype_payee_type", blank=True, null=True
+    )
 
     class Routing:
         key = "hope"
@@ -258,6 +262,37 @@ class DatacollectingtypeLimitTo(HopeModel):
 
     class Tenant:
         tenant_filter_field: str = "__all__"
+
+
+class Payeetype(HopeModel):
+    id = models.UUIDField(primary_key=True)
+    created_at = models.DateTimeField(null=True)
+    updated_at = models.DateTimeField(null=True)
+    name = models.CharField(unique=True, max_length=255, null=True)
+    gl_code = models.CharField(max_length=32, null=True)
+    description = models.TextField(null=True)
+    active = models.BooleanField(null=True)
+    weight = models.SmallIntegerField(null=True)
+    default_data_collecting_type = models.ForeignKey(
+        DataCollectingType,
+        on_delete=models.DO_NOTHING,
+        related_name="payeetype_default_data_collecting_type",
+        blank=True,
+        null=True,
+    )
+
+    class Routing:
+        key = "hope"
+
+    class Meta:
+        managed = False
+        db_table = "core_payeetype"
+
+    class Tenant:
+        tenant_filter_field: str = "__all__"
+
+    def __str__(self) -> str:
+        return str(self.name)
 
 
 class Periodicasyncjob(HopeModel):
@@ -423,7 +458,7 @@ class Grievancedocument(HopeModel):
     created_at = models.DateTimeField(null=True)
     updated_at = models.DateTimeField(null=True)
     name = models.CharField(max_length=100, blank=True, null=True)
-    file = models.CharField(max_length=100, blank=True, null=True)
+    file = models.CharField(max_length=255, blank=True, null=True)
     file_size = models.IntegerField(blank=True, null=True)
     content_type = models.CharField(max_length=100, null=True)
     grievance_ticket = models.ForeignKey(
@@ -455,7 +490,6 @@ class Grievanceticket(HopeModel):
     version = models.BigIntegerField(null=True)
     unicef_id = models.CharField(max_length=255, blank=True, null=True)
     user_modified = models.DateTimeField(blank=True, null=True)
-    last_notification_sent = models.DateTimeField(blank=True, null=True)
     status = models.IntegerField(null=True)
     category = models.IntegerField(null=True)
     issue_type = models.IntegerField(blank=True, null=True)
@@ -539,6 +573,27 @@ class Grievanceticketthrough(HopeModel):
     class Meta:
         managed = False
         db_table = "grievance_grievanceticketthrough"
+
+    class Tenant:
+        tenant_filter_field: str = "__all__"
+
+
+class Mytaskstracking(HopeModel):
+    id = models.UUIDField(primary_key=True)
+    created_at = models.DateTimeField(null=True)
+    updated_at = models.DateTimeField(null=True)
+    first_email_at = models.DateTimeField(blank=True, null=True)
+    last_reminder_at = models.DateTimeField(blank=True, null=True)
+    business_area = models.ForeignKey(
+        BusinessArea, on_delete=models.DO_NOTHING, related_name="mytaskstracking_business_area", null=True
+    )
+
+    class Routing:
+        key = "hope"
+
+    class Meta:
+        managed = False
+        db_table = "grievance_mytaskstracking"
 
     class Tenant:
         tenant_filter_field: str = "__all__"
@@ -1009,6 +1064,26 @@ class Ticketreferraldetails(HopeModel):
     class Meta:
         managed = False
         db_table = "grievance_ticketreferraldetails"
+
+    class Tenant:
+        tenant_filter_field: str = "__all__"
+
+
+class Ticketseen(HopeModel):
+    id = models.UUIDField(primary_key=True)
+    created_at = models.DateTimeField(null=True)
+    updated_at = models.DateTimeField(null=True)
+    seen_at = models.DateTimeField(null=True)
+    ticket = models.ForeignKey(
+        Grievanceticket, on_delete=models.DO_NOTHING, related_name="ticketseen_ticket", null=True
+    )
+
+    class Routing:
+        key = "hope"
+
+    class Meta:
+        managed = False
+        db_table = "grievance_ticketseen"
 
     class Tenant:
         tenant_filter_field: str = "__all__"
@@ -1514,6 +1589,10 @@ class Individual(HopeModel):
     identification_key = models.CharField(max_length=255, blank=True, null=True)
     originating_id = models.CharField(unique=True, max_length=150, blank=True, null=True)
     country_workspace_id = models.CharField(max_length=150, blank=True, null=True)
+    family_name_latin = models.CharField(max_length=150, blank=True, null=True)
+    full_name_latin = models.CharField(max_length=500, blank=True, null=True)
+    given_name_latin = models.CharField(max_length=150, blank=True, null=True)
+    middle_name_latin = models.CharField(max_length=150, blank=True, null=True)
 
     class Routing:
         key = "hope"
@@ -1659,6 +1738,26 @@ class Account(HopeModel):
         tenant_filter_field: str = "__all__"
 
 
+class Accountattachment(HopeModel):
+    id = models.BigAutoField(primary_key=True)
+    title = models.CharField(max_length=255, null=True)
+    file = models.CharField(max_length=500, null=True)
+    uploaded_at = models.DateTimeField(null=True)
+    account = models.ForeignKey(
+        Account, on_delete=models.DO_NOTHING, related_name="accountattachment_account", null=True
+    )
+
+    class Routing:
+        key = "hope"
+
+    class Meta:
+        managed = False
+        db_table = "payment_accountattachment"
+
+    class Tenant:
+        tenant_filter_field: str = "__all__"
+
+
 class Accounttype(HopeModel):
     id = models.BigAutoField(primary_key=True)
     key = models.CharField(unique=True, max_length=255, null=True)
@@ -1682,10 +1781,13 @@ class Approval(HopeModel):
     created_at = models.DateTimeField(null=True)
     updated_at = models.DateTimeField(null=True)
     type = models.CharField(max_length=50, null=True)
-    comment = models.CharField(max_length=500, blank=True, null=True)
+    comment = models.CharField(max_length=2000, blank=True, null=True)
     approval_process = models.ForeignKey(
         "Approvalprocess", on_delete=models.DO_NOTHING, related_name="approval_approval_process", null=True
     )
+    created_by_name = models.CharField(max_length=301, null=True)
+    created_by_job_title = models.CharField(max_length=255, null=True)
+    created_by_job_title_source = models.CharField(max_length=16, null=True)
 
     class Routing:
         key = "hope"
@@ -1711,6 +1813,15 @@ class Approvalprocess(HopeModel):
     payment_plan = models.ForeignKey(
         "PaymentPlan", on_delete=models.DO_NOTHING, related_name="approvalprocess_payment_plan", null=True
     )
+    sent_for_approval_by_name = models.CharField(max_length=301, null=True)
+    sent_for_approval_by_job_title = models.CharField(max_length=255, null=True)
+    sent_for_approval_by_job_title_source = models.CharField(max_length=16, null=True)
+    sent_for_authorization_by_name = models.CharField(max_length=301, null=True)
+    sent_for_authorization_by_job_title = models.CharField(max_length=255, null=True)
+    sent_for_authorization_by_job_title_source = models.CharField(max_length=16, null=True)
+    sent_for_finance_release_by_name = models.CharField(max_length=301, null=True)
+    sent_for_finance_release_by_job_title = models.CharField(max_length=255, null=True)
+    sent_for_finance_release_by_job_title_source = models.CharField(max_length=16, null=True)
 
     class Routing:
         key = "hope"
@@ -1936,6 +2047,30 @@ class Financialserviceproviderxlsxtemplate(HopeModel):
         return str(self.name)
 
 
+class Followupinstruction(HopeModel):
+    id = models.UUIDField(primary_key=True)
+    created_at = models.DateTimeField(null=True)
+    updated_at = models.DateTimeField(null=True)
+    unicef_id = models.CharField(max_length=255, blank=True, null=True)
+    background_action_status = models.CharField(max_length=255, blank=True, null=True)
+    business_area = models.ForeignKey(
+        BusinessArea, on_delete=models.DO_NOTHING, related_name="followupinstruction_business_area", null=True
+    )
+    program = models.ForeignKey(
+        "Program", on_delete=models.DO_NOTHING, related_name="followupinstruction_program", null=True
+    )
+
+    class Routing:
+        key = "hope"
+
+    class Meta:
+        managed = False
+        db_table = "payment_followupinstruction"
+
+    class Tenant:
+        tenant_filter_field: str = "__all__"
+
+
 class Fspnamemapping(HopeModel):
     id = models.BigAutoField(primary_key=True)
     external_name = models.CharField(max_length=255, null=True)
@@ -2037,9 +2172,7 @@ class Payment(HopeModel):
     )
     household = models.ForeignKey(Household, on_delete=models.DO_NOTHING, related_name="payment_household", null=True)
     parent = models.ForeignKey("PaymentPlan", on_delete=models.DO_NOTHING, related_name="payment_parent", null=True)
-    program = models.ForeignKey(
-        "Program", on_delete=models.DO_NOTHING, related_name="payment_program", blank=True, null=True
-    )
+    program = models.ForeignKey("Program", on_delete=models.DO_NOTHING, related_name="payment_program", null=True)
     source_payment = models.ForeignKey(
         "self", on_delete=models.DO_NOTHING, related_name="payment_source_payment", blank=True, null=True
     )
@@ -2120,7 +2253,6 @@ class PaymentPlan(HopeModel):
     total_individuals_count = models.IntegerField(null=True)
     imported_file_date = models.DateTimeField(blank=True, null=True)
     steficon_applied_date = models.DateTimeField(blank=True, null=True)
-    is_follow_up = models.BooleanField(null=True)
     exclusion_reason = models.TextField(blank=True, null=True)
     exclude_household_error = models.TextField(blank=True, null=True)
     name = models.CharField(max_length=255, blank=True, null=True)
@@ -2157,7 +2289,7 @@ class PaymentPlan(HopeModel):
     )
     flag_exclude_if_active_adjudication_ticket = models.BooleanField(null=True)
     flag_exclude_if_on_sanction_list = models.BooleanField(null=True)
-    abort_comment = models.CharField(max_length=255, null=True)
+    abort_comment = models.CharField(max_length=2000, null=True)
     flat_amount_value = models.DecimalField(max_digits=15, decimal_places=2, blank=True, null=True)
     custom_exchange_rate = models.BooleanField(null=True)
     currency = models.ForeignKey(
@@ -2165,6 +2297,22 @@ class PaymentPlan(HopeModel):
     )
     use_payment_gateway = models.BooleanField(null=True)
     closure_comment = models.TextField(blank=True, null=True)
+    payment_plan_group = models.ForeignKey(
+        "Paymentplangroup",
+        on_delete=models.DO_NOTHING,
+        related_name="paymentplan_payment_plan_group",
+        blank=True,
+        null=True,
+    )
+    plan_type = models.CharField(max_length=20, null=True)
+    export_tag = models.SmallIntegerField(blank=True, null=True)
+    follow_up_instruction = models.ForeignKey(
+        Followupinstruction,
+        on_delete=models.DO_NOTHING,
+        related_name="paymentplan_follow_up_instruction",
+        blank=True,
+        null=True,
+    )
 
     class Routing:
         key = "hope"
@@ -2201,6 +2349,31 @@ class PaymentplanPaymentPlanPurposes(HopeModel):
 
     class Tenant:
         tenant_filter_field: str = "__all__"
+
+
+class Paymentplangroup(HopeModel):
+    id = models.UUIDField(primary_key=True)
+    created_at = models.DateTimeField(null=True)
+    updated_at = models.DateTimeField(null=True)
+    unicef_id = models.CharField(max_length=255, blank=True, null=True)
+    name = models.CharField(max_length=255, null=True)
+    cycle = models.ForeignKey(
+        "ProgramCycle", on_delete=models.DO_NOTHING, related_name="paymentplangroup_cycle", null=True
+    )
+    background_action_status = models.CharField(max_length=50, blank=True, null=True)
+
+    class Routing:
+        key = "hope"
+
+    class Meta:
+        managed = False
+        db_table = "payment_paymentplangroup"
+
+    class Tenant:
+        tenant_filter_field: str = "__all__"
+
+    def __str__(self) -> str:
+        return str(self.name)
 
 
 class Paymentplanpurpose(HopeModel):
@@ -2299,7 +2472,7 @@ class Paymentplansplitpayments(HopeModel):
 class Paymentplansupportingdocument(HopeModel):
     id = models.BigAutoField(primary_key=True)
     title = models.CharField(max_length=255, null=True)
-    file = models.CharField(max_length=100, null=True)
+    file = models.CharField(max_length=255, null=True)
     uploaded_at = models.DateTimeField(null=True)
     payment_plan = models.ForeignKey(
         PaymentPlan, on_delete=models.DO_NOTHING, related_name="paymentplansupportingdocument_payment_plan", null=True
@@ -2524,7 +2697,10 @@ class Beneficiarygroup(HopeModel):
     group_label_plural = models.CharField(max_length=255, null=True)
     member_label = models.CharField(max_length=255, null=True)
     member_label_plural = models.CharField(max_length=255, null=True)
-    master_detail = models.BooleanField(null=True)
+    payee_type = models.ForeignKey(
+        Payeetype, on_delete=models.DO_NOTHING, related_name="beneficiarygroup_payee_type", blank=True, null=True
+    )
+    active = models.BooleanField(null=True)
 
     class Routing:
         key = "hope"
@@ -2538,6 +2714,32 @@ class Beneficiarygroup(HopeModel):
 
     def __str__(self) -> str:
         return str(self.name)
+
+
+class BeneficiarygroupDataCollectingTypes(HopeModel):
+    id = models.BigAutoField(primary_key=True)
+    beneficiarygroup = models.ForeignKey(
+        Beneficiarygroup,
+        on_delete=models.DO_NOTHING,
+        related_name="beneficiarygroupdatacollectingtypes_beneficiarygroup",
+        null=True,
+    )
+    datacollectingtype = models.ForeignKey(
+        DataCollectingType,
+        on_delete=models.DO_NOTHING,
+        related_name="beneficiarygroupdatacollectingtypes_datacollectingtype",
+        null=True,
+    )
+
+    class Routing:
+        key = "hope"
+
+    class Meta:
+        managed = False
+        db_table = "program_beneficiarygroup_data_collecting_types"
+
+    class Tenant:
+        tenant_filter_field: str = "__all__"
 
 
 class Program(HopeModel):
@@ -2677,25 +2879,25 @@ class ProgramCycle(HopeModel):
         tenant_filter_field: str = "__all__"
 
 
-class DataDeduplicationenginesimilaritypair(HopeModel):
+class DataBiometricdedupesimilaritypair(HopeModel):
     id = models.BigAutoField(primary_key=True)
     similarity_score = models.DecimalField(max_digits=5, decimal_places=2, null=True)
     individual1 = models.ForeignKey(
         Individual,
         on_delete=models.DO_NOTHING,
-        related_name="datadeduplicationenginesimilaritypair_individual1",
+        related_name="databiometricdedupesimilaritypair_individual1",
         blank=True,
         null=True,
     )
     individual2 = models.ForeignKey(
         Individual,
         on_delete=models.DO_NOTHING,
-        related_name="datadeduplicationenginesimilaritypair_individual2",
+        related_name="databiometricdedupesimilaritypair_individual2",
         blank=True,
         null=True,
     )
     program = models.ForeignKey(
-        Program, on_delete=models.DO_NOTHING, related_name="datadeduplicationenginesimilaritypair_program", null=True
+        Program, on_delete=models.DO_NOTHING, related_name="databiometricdedupesimilaritypair_program", null=True
     )
     status_code = models.CharField(max_length=20, null=True)
 
@@ -2704,7 +2906,7 @@ class DataDeduplicationenginesimilaritypair(HopeModel):
 
     class Meta:
         managed = False
-        db_table = "registration_data_deduplicationenginesimilaritypair"
+        db_table = "registration_data_biometricdedupesimilaritypair"
 
     class Tenant:
         tenant_filter_field: str = "__all__"
@@ -2716,7 +2918,7 @@ class DataImportdata(HopeModel):
     updated_at = models.DateTimeField(null=True)
     status = models.CharField(max_length=40, null=True)
     business_area_slug = models.CharField(max_length=200, null=True)
-    file = models.CharField(max_length=100, blank=True, null=True)
+    file = models.CharField(max_length=255, blank=True, null=True)
     data_type = models.CharField(max_length=4, null=True)
     number_of_households = models.IntegerField(blank=True, null=True)
     number_of_individuals = models.IntegerField(blank=True, null=True)
@@ -2814,13 +3016,8 @@ class DataRegistrationdataimport(HopeModel):
     excluded = models.BooleanField(null=True)
     erased = models.BooleanField(null=True)
     refuse_reason = models.CharField(max_length=100, blank=True, null=True)
-    deduplication_engine_status = models.CharField(max_length=255, blank=True, null=True)
     business_area = models.ForeignKey(
-        BusinessArea,
-        on_delete=models.DO_NOTHING,
-        related_name="dataregistrationdataimport_business_area",
-        blank=True,
-        null=True,
+        BusinessArea, on_delete=models.DO_NOTHING, related_name="dataregistrationdataimport_business_area", null=True
     )
     import_data = models.OneToOneField(
         DataImportdata,
@@ -2908,6 +3105,7 @@ class ListSanctionlistindividual(HopeModel):
         related_name="listsanctionlistindividual_sanction_list",
         null=True,
     )
+    internal_data = models.JSONField(null=True)
 
     class Routing:
         key = "hope"
@@ -3064,7 +3262,7 @@ class ListUploadedxlsxfile(HopeModel):
     id = models.UUIDField(primary_key=True)
     created_at = models.DateTimeField(null=True)
     updated_at = models.DateTimeField(null=True)
-    file = models.CharField(max_length=100, null=True)
+    file = models.CharField(max_length=255, null=True)
     associated_email = models.CharField(max_length=254, null=True)
 
     class Routing:
